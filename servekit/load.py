@@ -79,14 +79,18 @@ def _drain_allowance(results: list[Result], wall_s: float) -> float:
     return max(0.5, (wall_s - typical) / wall_s)
 
 
-def knee(points: list[dict], slo_ttft: float, key: str = "ttft_p95_s") -> float | None:
-    """Highest offered rate whose p95 TTFT still meets the SLO and whose queue was not growing, scanning upward
+def knee(points: list[dict], slo_ttft: float, key: str = "ttft_p95_s", *, slo_itl: float | None = None) -> float | None:
+    """Highest offered rate that meets the latency SLOs and whose queue was not growing, scanning upward
     and stopping at the first miss (later 'lucky' points past a miss do not count). None when even the lowest misses."""
     best = None
     for p in sorted(points, key=lambda p: p["rate"]):
         v = p.get(key)
         if v is None or p.get("n_err", 0) > 0 or v > slo_ttft or p.get("stable") is False:
             break
+        if slo_itl is not None:
+            itl_p95 = p.get("itl_p95_s")
+            if itl_p95 is None or itl_p95 > slo_itl:
+                break
         best = p["rate"]
     return best
 
